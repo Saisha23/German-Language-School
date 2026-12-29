@@ -9,8 +9,8 @@ export interface AuthContextValue {
   configured: boolean
   error: string
   notice: string
+  ensureVisitorSession: () => Promise<boolean>
   signIn: (email: string, password: string) => Promise<boolean>
-  signUp: (name: string, email: string, password: string) => Promise<boolean>
   requestPasswordReset: (email: string) => Promise<boolean>
   updatePassword: (password: string) => Promise<boolean>
   recoveryReady: boolean
@@ -21,7 +21,7 @@ export interface AuthContextValue {
 export interface AuthSnapshot {
   session: Session | null
   profileUserId: string | null
-  profileEmailConfirmation: string | null
+  profileEmail: string | null
   role: UserRole | null
   profileError: string
 }

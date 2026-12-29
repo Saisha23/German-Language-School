@@ -138,6 +138,16 @@
   .auth-form { grid-template-columns: 1fr; }
   .auth-panel.signed-in { flex-direction: row; align-items: center; }
 }
+  .auth-panel.admin-auth { display: block; padding: 14px 18px; }
+  .auth-panel.admin-auth summary { width: fit-content; color: var(--burgundy); font-size: 12px; font-weight: 700; cursor: pointer; }
+  .admin-auth-content { margin-top: 14px; }
+  .auth-panel.admin-auth .auth-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .auth-panel.admin-auth .recovery-request-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .auth-session-error { margin: -12px 0 20px; }
+  @media (max-width: 700px) {
+    .auth-panel.admin-auth .auth-form,
+    .auth-panel.admin-auth .recovery-request-form { grid-template-columns: 1fr; }
+  }
 
 .auth-password-field { min-width: 0; }
 .auth-text-button { width: fit-content; border: 0; padding: 4px 0; background: transparent; color: var(--burgundy); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }

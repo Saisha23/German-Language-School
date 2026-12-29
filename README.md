@@ -14,13 +14,12 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` from the Su
 
 ## Supabase setup
 
-1. Create a Supabase project and enable email/password authentication with email verification (**Confirm email**). `supabase/config.toml` configures the matching local Auth settings.
-2. Link the Supabase CLI to the project and apply the migration:
+1. In Supabase Dashboard → Authentication → Sign In / Providers, enable **Anonymous Sign-Ins**, keep the Email provider enabled for administrator login, and turn **Confirm email** off. The website has no public email signup form. The local equivalents are `enable_anonymous_sign_ins = true`, `[auth.email] enabled = true`, and `enable_confirmations = false` in `supabase/config.toml`.
+2. Start the local stack and test migrations before considering any hosted change:
 
    ```sh
-   npx supabase login
-   npx supabase link --project-ref YOUR_PROJECT_REF
-   npx supabase db push
+   npx supabase start
+   npm run test:db
    ```
 
 3. Configure Supabase Dashboard → Authentication → URL Configuration:
@@ -28,39 +27,35 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` from the Su
    - Site URL: `https://YOUR_VERCEL_DOMAIN` (replace this placeholder with the actual production Vercel domain).
    - Redirect URLs: `http://localhost:5173/**`, `http://127.0.0.1:5173/**`, and `https://YOUR_VERCEL_DOMAIN/**`.
 
-   Add both callback routes through this wildcard. Do not set the Site URL to localhost for the hosted project.
-4. All accounts, including `saishahanda23@gmail.com`, are provisioned with the `user` role. Signup name is descriptive metadata only. `saishahanda@gmail.com` and `rashmiprk@gmail.com` are ordinary users; user-editable metadata cannot grant a role.
-5. Keep public signup settings and email verification enabled. The `profiles` role is not user-editable by clients. Never assign roles through frontend metadata or expose a service-role credential.
+   The password reset flow redirects to `/reset-password`. Do not set the Site URL to localhost for the hosted project.
+4. The website silently calls `auth.signInAnonymously()` when no session exists. **Write a review** opens immediately while session setup continues in the background; submission requires an authenticated visitor session, and the form offers a retry if setup fails. Supabase creates a profile row through the existing `auth.users` trigger, with the default `user` role; the anonymous profile has no email address. No signup form is shown to visitors.
+5. Anonymous sessions are persisted in the browser's Supabase Auth storage and normally survive refreshes and browser restarts while that storage remains. Supabase anonymous users lose their identity after sign-out, cleared browser data, or switching devices. Admin sign-in replaces the current browser session; signing out creates a fresh anonymous session, so it cannot restore reviews belonging to the prior anonymous identity.
+6. Only the trusted administrator should use the collapsed **Administrator sign in** interface. The designated account is `saishahanda23@gmail.com`; the app never assigns `admin` based on a submitted email or client metadata. Email confirmation being disabled means `email_confirmed_at` does not prove mailbox ownership.
 
 #### Trusted manual admin provisioning
 
-Only after `saishahanda23@gmail.com` has registered and verified the address, a trusted project owner can promote that exact account through Supabase Dashboard → SQL Editor. First inspect the matching profile and confirm `email_confirmed_at` is populated:
+Only a trusted project owner may promote an account through Supabase Dashboard → SQL Editor. Confirm the administrator's identity through a trusted process independent of public signup, then inspect the candidate and verify its UUID:
 
 ```sql
-select u.id, u.email, u.email_confirmed_at, p.role
+select u.id, u.email, p.role
 from auth.users u
 join public.profiles p on p.user_id = u.id
-where lower(u.email) in (
-  'saishahanda23@gmail.com',
-  'saishahanda@gmail.com',
-  'rashmiprk@gmail.com'
-) or p.role = 'admin';
+where lower(u.email) = 'saishahanda23@gmail.com'
+   or p.role = 'admin';
 ```
 
-The expected result is that only the verified `saishahanda23@gmail.com` profile is or becomes `admin`; the two former addresses and any other account must remain `user`. Review any unexpected admin rows individually before changing them. After confirming the designated account's verified row, run the narrowly scoped promotion as the trusted database owner (never from the browser):
+After independently verifying the person and matching UUID, promote by UUID—not by a value supplied from the browser:
 
 ```sql
 update public.profiles p
 set role = 'admin', updated_at = now()
-from auth.users u
-where p.user_id = u.id
-  and lower(u.email) = 'saishahanda23@gmail.com'
-  and u.email_confirmed_at is not null;
+where p.user_id = 'REPLACE_WITH_VERIFIED_AUTH_USER_UUID'
+  and p.role = 'user';
 ```
 
-The update affects zero rows until the exact account exists and is verified. Check the returned/updated row afterward. If an earlier deployment already applied the former email allowlist, inspect the two former addresses above and have the trusted database owner set any lingering `admin` roles to `user` after review. Editing this new-user migration does not retroactively change an already-applied production migration. No live database change is performed by this repository task.
+Check the updated row afterward. Keep the profile `role` column inaccessible to browser clients. Never promote an account just because it registered using the designated email address. If an earlier deployment applied the former email allowlist, audit all admin profiles and have the trusted database owner demote any unintended admin roles after review. No hosted database changes are made by this repository task.
 
-If that inspection finds a former allowlisted address still marked `admin`, a trusted project owner can demote only those exact accounts after reviewing the result:
+The previous allowlist addresses must remain ordinary users. If an audit shows either still marked `admin`, a trusted project owner can demote those exact accounts after reviewing the query result:
 
 ```sql
 update public.profiles p
@@ -71,15 +66,30 @@ where p.user_id = u.id
   and p.role = 'admin';
 ```
 
-The migration creates `profiles` and `reviews`, installs signup/verification role provisioning, field constraints, updated timestamps, grants, and RLS. Public reads are limited to `published` rows. Signed-in owners may edit/delete their own reviews. Admins may manage all reviews and change publication status. New reviews publish immediately. A database trigger and RLS policies prevent direct API calls from transferring ownership or changing moderation status as a regular user; UI visibility is not the security boundary.
+The existing migration creates `profiles` and `reviews`, installs role provisioning, field constraints, grants, and RLS. `public.is_admin()` is a `SECURITY DEFINER` function with an empty search path; it checks the database `profiles.role` outside profile RLS, avoiding recursive policy evaluation. The browser cannot update profile rows or roles.
+
+The policy behavior is:
+
+| Policy | Anonymous API key (no user session) | Anonymous Supabase user | Admin |
+| --- | --- | --- | --- |
+| `reviews_read_published` | Read published reviews | Read published reviews | Read published reviews |
+| `reviews_read_own` | No rows | Read own reviews, including own hidden rows | Read own rows |
+| `reviews_read_admin` | Not applicable | Not applicable | Read all reviews, including hidden |
+| `reviews_insert_own_published` | Denied | Insert only with `user_id = auth.uid()` and `status = 'published'` | Insert own published review |
+| `reviews_update_own_published` | Denied | Update own review only | Update own review |
+| `reviews_update_admin` | Denied | Not applicable | Update any review and moderation status |
+| `reviews_delete_own` | Denied | Delete own review only | Delete own review |
+| `reviews_delete_admin` | Denied | Not applicable | Delete any review |
+
+The authenticated user ID is the row owner. Column-level grants and a database trigger prevent an owner from changing `user_id` or review status, even through direct API calls. The trusted database-backed admin role can edit, hide, restore, and delete any review; frontend role checks only control what buttons are shown.
+
+The new forward-only migration `20261229000100_anonymous_review_hardening.sql` adds raw input-length checks and a private rate-limit table/trigger. Non-admin users can create at most one review per user ID per minute, including after deleting their previous review. Rate-limit records are private and cascade when the Auth user is removed. Supabase also applies its anonymous sign-in IP rate limit (local default: 30 per hour). Review text is rendered as React text, not HTML, so markup is escaped by React.
 
 ### Password recovery
 
-Signup sends its email verification redirect to `/auth/callback` using the active page origin, so the same build targets localhost in development and the current Vercel host in production. Supabase JS has `detectSessionInUrl` enabled; it processes the verification session/code before the callback page displays success. Recovery uses the same environment-aware redirect pattern to `/reset-password`. That route validates the recovery session, saves through `auth.updateUser({ password })`, signs out locally, and returns to sign in. Password resets do not write to profile or role tables.
+Password recovery uses the active page origin to redirect reset emails to `/reset-password`. That route validates the recovery session, saves through `auth.updateUser({ password })`, signs out locally, and returns to sign in. Password resets do not write to profile or role tables. Configure the reset redirect in Supabase Authentication → URL Configuration; no signup confirmation callback or confirmation email template is used.
 
-The Supabase email templates are dashboard configuration, not frontend code. In Authentication → Email Templates, retain `{{ .ConfirmationURL }}` for the confirmation link; it carries Supabase's verification token and the `redirect_to` supplied by signup. If a custom template constructs the verification URL itself, make sure its final redirect uses `{{ .RedirectTo }}` rather than forcing `{{ .SiteURL }}`. Apply the same rule to the recovery template. Never link directly to `{{ .RedirectTo }}` as a substitute for the verification URL, because that would skip token verification.
-
-The project has no committed Vercel project binding. [vercel.json](./vercel.json) specifies `npm run build`, `dist`, `npm install`, and SPA rewrites for the auth callback and reset routes. Vercel Preview and Production environments need these variables in the dashboard (not in Git):
+The project has no committed Vercel project binding. [vercel.json](./vercel.json) specifies `npm run build`, `dist`, `npm install`, and the SPA rewrite for the password reset route. Vercel Preview and Production environments need these variables in the dashboard (not in Git):
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY` (the exact public publishable/anon-key name read by `src/services/supabase.ts`)
@@ -96,7 +106,7 @@ npm run test:db
 npm run build
 ```
 
-`npm run test:db` runs the pgTAP policy suite in `supabase/tests/reviews_rls.test.sql`. It provisions regular users (including one with forged user metadata), verifies every new profile defaults to `user`, and simulates trusted manual promotion of the designated account before testing public visibility, ownership, inserts, edits, deletes, role changes, hide/restore moderation, and unauthorized direct SQL/API-equivalent operations under Supabase roles. Docker and the Supabase CLI are required to execute the database suite.
+`npm run test:db` runs the pgTAP policy suite in `supabase/tests/reviews_rls.test.sql`. It provisions an anonymous user and permanent users, verifies default roles, owner-only edit/delete, admin moderation, privilege escalation prevention, and review rate limiting. Docker and the Supabase CLI are required to execute the database suite.
 
 ## YouTube
 

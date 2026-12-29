@@ -3,7 +3,6 @@
   "outputDirectory": "dist",
   "installCommand": "npm install",
   "rewrites": [
-    { "source": "/auth/callback", "destination": "/" },
     { "source": "/reset-password", "destination": "/" }
   ],
   "headers": [
