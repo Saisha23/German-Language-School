@@ -1,35 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
-import { registerWithEmail, requestPasswordReset, updateRecoveredPassword } from './authService'
+import { requestPasswordReset, updateRecoveredPassword } from './authService'
 import type { Database } from '../types/database'
 
-describe('email and password auth service', () => {
-  it('creates an authenticated account with descriptive name metadata', async () => {
-    const signUp = vi.fn().mockResolvedValue({ data: { session: { access_token: 'session-token' } }, error: null })
-    const client = { auth: { signUp } } as unknown as SupabaseClient<Database>
-
-    await expect(registerWithEmail(client, ' Learner Name ', ' learner@example.com ', 'secure-password'))
-      .resolves.toEqual({ ok: true })
-    expect(signUp).toHaveBeenCalledWith({
-      email: 'learner@example.com',
-      password: 'secure-password',
-      options: {
-        data: { full_name: 'Learner Name' },
-      },
-    })
-  })
-
-  it('does not report signup success without an authenticated session', async () => {
-    const signUp = vi.fn().mockResolvedValue({ data: { session: null }, error: null })
-    const client = { auth: { signUp } } as unknown as SupabaseClient<Database>
-
-    await expect(registerWithEmail(client, 'Learner Name', 'learner@example.com', 'secure-password'))
-      .resolves.toEqual({
-        ok: false,
-        error: 'Your account was created, but automatic sign-in did not complete. Please sign in.',
-      })
-  })
-
+describe('password recovery auth service', () => {
   it('sends a reset email to the dedicated reset page', async () => {
     const resetPasswordForEmail = vi.fn().mockResolvedValue({ error: null })
     const client = { auth: { resetPasswordForEmail } } as unknown as SupabaseClient<Database>

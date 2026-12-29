@@ -22,16 +22,16 @@ const firstReview = {
 }
 const secondReview = { ...firstReview, id: 'review-2', user_id: 'user-2', name: 'Learner Two', text: 'Another published review from learner two.' }
 
-function renderTestimonials(role: 'user' | 'admin' | null, userId?: string) {
+function renderTestimonials(role: 'user' | 'admin' | null, userId?: string, ensureVisitorSession = vi.fn().mockResolvedValue(true), authError = '', authLoading = false) {
   vi.mocked(useAuth).mockReturnValue({
-    user: userId ? { id: userId, email: 'learner@example.com' } as never : null,
+    user: userId ? { id: userId, email: 'learner@example.com', is_anonymous: role !== 'admin' } as never : null,
     role,
-    loading: false,
+    loading: authLoading,
     configured: true,
-    error: '',
+    error: authError,
     notice: '',
+    ensureVisitorSession,
     signIn: vi.fn(),
-    signUp: vi.fn(),
     requestPasswordReset: vi.fn(),
     updatePassword: vi.fn(),
     recoveryReady: false,
@@ -50,56 +50,80 @@ function renderTestimonials(role: 'user' | 'admin' | null, userId?: string) {
     remove: vi.fn(),
     moderate: vi.fn(),
   })
-  return render(<LazyMotion features={domAnimation}><Testimonials /></LazyMotion>)
+  return { ...render(<LazyMotion features={domAnimation}><Testimonials /></LazyMotion>), ensureVisitorSession }
 }
 
 describe('review control visibility (database RLS remains authoritative)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('requires sign-in before review submission', () => {
-    renderTestimonials(null)
-    expect(screen.getByRole('button', { name: 'Write a review' })).toBeDisabled()
+  it('opens, closes and reopens the form while the anonymous session is still preparing', async () => {
+    const { ensureVisitorSession } = renderTestimonials(null, undefined, undefined, '', true)
+    const writeButton = screen.getByRole('button', { name: 'Write a review' })
+    expect(writeButton).toBeEnabled()
+    expect(screen.queryByText('Administrator sign in')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument()
+    expect(screen.queryByText(/sign in to be the first/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /hide/i })).not.toBeInTheDocument()
+
+    await userEvent.click(writeButton)
+
+    expect(await screen.findByRole('dialog', { name: 'Write a review' })).toBeInTheDocument()
+    expect(screen.getByText(/You can fill out the form while it connects/)).toBeInTheDocument()
+    expect(ensureVisitorSession).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    expect(screen.queryByRole('dialog', { name: 'Write a review' })).not.toBeInTheDocument()
+
+    await userEvent.click(writeButton)
+    expect(await screen.findByRole('dialog', { name: 'Write a review' })).toBeInTheDocument()
   })
 
-  describe('sign-in password recovery entry point', () => {
-    it('shows an email form and requests a reset link', async () => {
-      const requestPasswordReset = vi.fn().mockResolvedValue(true)
+  it('shows visitor-session errors and offers a retry inside the form', async () => {
+    const ensureVisitorSession = vi.fn().mockResolvedValue(false)
+    renderTestimonials(null, undefined, ensureVisitorSession, 'Anonymous sign-ins are disabled')
+    await userEvent.click(screen.getByRole('button', { name: 'Write a review' }))
+
+    expect(await screen.findByRole('button', { name: 'Retry secure connection' })).toBeInTheDocument()
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Anonymous sign-ins are disabled'))).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Retry secure connection' }))
+    expect(ensureVisitorSession).toHaveBeenCalledTimes(2)
+  })
+
+  describe('administrator access', () => {
+    it('keeps the admin login collapsed for anonymous visitors', () => {
       vi.mocked(useAuth).mockReturnValue({
-        user: null,
-        role: null,
+        user: { id: 'visitor-1', is_anonymous: true } as never,
+        role: 'user',
         loading: false,
         configured: true,
         error: '',
         notice: '',
+        ensureVisitorSession: vi.fn().mockResolvedValue(true),
         signIn: vi.fn(),
-        signUp: vi.fn(),
-        requestPasswordReset,
+        requestPasswordReset: vi.fn(),
         updatePassword: vi.fn(),
         recoveryReady: false,
         recoveryError: '',
         signOut: vi.fn(),
       })
-      const { container } = render(<AuthPanel />)
-      fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
-      fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'learner@example.com' } })
-      fireEvent.submit(container.querySelector('form')!)
-
-      await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledWith('learner@example.com'))
+      render(<AuthPanel />)
+      expect(screen.getByText('Administrator sign in')).toBeInTheDocument()
+      expect(screen.getByLabelText('Email address')).not.toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
     })
 
-    it('collects a name, email and password when creating an account', async () => {
-      const signUp = vi.fn().mockResolvedValue(true)
+    it('allows the administrator to sign in with the existing password interface', async () => {
+      const signIn = vi.fn().mockResolvedValue(true)
       vi.mocked(useAuth).mockReturnValue({
-        user: null,
-        role: null,
+        user: { id: 'visitor-1', is_anonymous: true } as never,
+        role: 'user',
         loading: false,
         configured: true,
         error: '',
         notice: '',
-        signIn: vi.fn(),
-        signUp,
+        ensureVisitorSession: vi.fn().mockResolvedValue(true),
+        signIn,
         requestPasswordReset: vi.fn(),
         updatePassword: vi.fn(),
         recoveryReady: false,
@@ -107,14 +131,38 @@ describe('review control visibility (database RLS remains authoritative)', () =>
         signOut: vi.fn(),
       })
       const { container } = render(<AuthPanel />)
-      fireEvent.click(screen.getByRole('tab', { name: 'Create account' }))
-      fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'New Learner' } })
-      fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'learner@example.com' } })
+      await userEvent.click(screen.getByText('Administrator sign in'))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'admin@example.com' } })
       fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long-enough-password' } })
       fireEvent.submit(container.querySelector('form')!)
 
-      await waitFor(() => expect(signUp).toHaveBeenCalledWith('New Learner', 'learner@example.com', 'long-enough-password'))
-      expect(window.location.hash).toBe('#reviews')
+      await waitFor(() => expect(signIn).toHaveBeenCalledWith('admin@example.com', 'long-enough-password'))
+    })
+
+    it('shows an email form and requests a reset link', async () => {
+      const requestPasswordReset = vi.fn().mockResolvedValue(true)
+      vi.mocked(useAuth).mockReturnValue({
+        user: { id: 'visitor-1', is_anonymous: true } as never,
+        role: 'user',
+        loading: false,
+        configured: true,
+        error: '',
+        notice: '',
+        ensureVisitorSession: vi.fn().mockResolvedValue(true),
+        signIn: vi.fn(),
+        requestPasswordReset,
+        updatePassword: vi.fn(),
+        recoveryReady: false,
+        recoveryError: '',
+        signOut: vi.fn(),
+      })
+      const { container } = render(<AuthPanel />)
+      await userEvent.click(screen.getByText('Administrator sign in'))
+      fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+      fireEvent.change(screen.getByRole('textbox', { name: 'Email address' }), { target: { value: 'learner@example.com' } })
+      fireEvent.submit(container.querySelector('form')!)
+
+      await waitFor(() => expect(requestPasswordReset).toHaveBeenCalledWith('learner@example.com'))
     })
   })
 
@@ -145,8 +193,8 @@ describe('review control visibility (database RLS remains authoritative)', () =>
       configured: true,
       error: '',
       notice: '',
+      ensureVisitorSession: vi.fn().mockResolvedValue(true),
       signIn: vi.fn(),
-      signUp: vi.fn(),
       requestPasswordReset: vi.fn(),
       updatePassword: vi.fn(),
       recoveryReady: false,

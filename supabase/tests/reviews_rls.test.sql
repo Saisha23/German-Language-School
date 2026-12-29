@@ -1,18 +1,18 @@
 begin;
 
-select plan(41);
+select plan(48);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at
 ) values
-  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'regular.one@example.com', '', now(), '{}', '{"role":"admin"}', now(), now()),
-  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'regular.two@example.com', '', now(), '{}', '{}', now(), now()),
-  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'saishahanda@gmail.com', '', now(), '{}', '{}', now(), now()),
-  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rashmiprk@gmail.com', '', now(), '{}', '{}', now(), now()),
-  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'saishahanda23@gmail.com', '', now(), '{}', '{}', now(), now());
+  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', null, '', null, '{"provider":"anonymous","providers":["anonymous"]}', '{"role":"admin"}', true, now(), now()),
+  ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'regular.two@example.com', '', now(), '{}', '{}', false, now(), now()),
+  ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'saishahanda@gmail.com', '', now(), '{}', '{}', false, now(), now()),
+  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rashmiprk@gmail.com', '', now(), '{}', '{}', false, now(), now()),
+  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'saishahanda23@gmail.com', '', now(), '{}', '{}', false, now(), now());
 
-select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000001'), 'user', 'untrusted user metadata cannot grant admin');
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000001'), 'user', 'anonymous metadata cannot grant admin');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000002'), 'user', 'regular account gets user role');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000003'), 'user', 'former allowlisted Saisha account gets user role');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000004'), 'user', 'former allowlisted Rashmi account gets user role');
@@ -37,17 +37,21 @@ select throws_ok($$insert into public.reviews (name, rating, text) values ('Anon
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-select is((select count(*)::integer from public.reviews), 4, 'regular user sees published and own hidden reviews');
-select lives_ok($$insert into public.reviews (name, rating, text) values ('New Learner', 5, 'New reviews publish immediately.')$$, 'authenticated user can submit a review');
+select is((select count(*)::integer from public.reviews), 4, 'anonymous user sees published and own hidden reviews');
+select lives_ok($$insert into public.reviews (name, rating, text) values ('New Learner', 5, 'New reviews publish immediately.')$$, 'anonymous user can submit a review');
 select is((select count(*)::integer from public.reviews where user_id = auth.uid() and text = 'New reviews publish immediately.' and status = 'published'), 1, 'new review receives authenticated owner and published status');
+select throws_ok($$insert into public.reviews (name, rating, text) values ('Rapid Learner', 5, 'A second review is too soon.')$$, 'P0001', 'A new review can be submitted once per minute.', 'anonymous visitor submissions are rate limited');
 select lives_ok($$delete from public.reviews where user_id = auth.uid() and text = 'New reviews publish immediately.'$$, 'test submission can be removed by its owner');
-select lives_ok($$update public.reviews set text = 'Edited own published review.' where id = '20000000-0000-4000-8000-000000000001'$$, 'regular user can edit own review');
+select throws_ok($$insert into public.reviews (name, rating, text) values ('Rapid Learner', 5, 'Deleting does not reset rate limits.')$$, 'P0001', 'A new review can be submitted once per minute.', 'deleting a review does not bypass the rate limit');
+select throws_ok($$select * from public.review_submission_limits$$, '42501', 'permission denied for table review_submission_limits', 'anonymous users cannot read rate-limit data');
+select throws_ok($$update public.profiles set role = 'admin' where user_id = auth.uid()$$, '42501', 'permission denied for table profiles', 'anonymous visitor cannot promote self to admin');
+select lives_ok($$update public.reviews set text = 'Edited own published review.' where id = '20000000-0000-4000-8000-000000000001'$$, 'anonymous user can edit own review');
 select is((select text from public.reviews where id = '20000000-0000-4000-8000-000000000001'), 'Edited own published review.', 'own review edit is persisted');
-select lives_ok($$update public.reviews set text = 'Edited own hidden review.' where id = '20000000-0000-4000-8000-000000000003'$$, 'owner can edit own hidden review without changing its status');
+select lives_ok($$update public.reviews set text = 'Edited own hidden review.' where id = '20000000-0000-4000-8000-000000000003'$$, 'anonymous owner can edit own hidden review without changing its status');
 select is((select status from public.reviews where id = '20000000-0000-4000-8000-000000000003'), 'hidden', 'owner edit leaves hidden status intact');
-select throws_ok($$update public.reviews set status = 'published' where id = '20000000-0000-4000-8000-000000000003'$$, '42501', 'Only administrators can change review ownership or moderation status', 'regular user cannot restore hidden review');
-select throws_ok($$update public.reviews set user_id = '10000000-0000-4000-8000-000000000002' where id = '20000000-0000-4000-8000-000000000001'$$, '42501', 'permission denied for table reviews', 'regular user cannot transfer ownership');
-select lives_ok($$delete from public.reviews where id = '20000000-0000-4000-8000-000000000004'$$, 'owner can delete own review');
+select throws_ok($$update public.reviews set status = 'published' where id = '20000000-0000-4000-8000-000000000003'$$, '42501', 'Only administrators can change review ownership or moderation status', 'anonymous user cannot restore hidden review');
+select throws_ok($$update public.reviews set user_id = '10000000-0000-4000-8000-000000000002' where id = '20000000-0000-4000-8000-000000000001'$$, '42501', 'permission denied for table reviews', 'anonymous user cannot transfer ownership');
+select lives_ok($$delete from public.reviews where id = '20000000-0000-4000-8000-000000000004'$$, 'anonymous owner can delete own review');
 select is((select count(*)::integer from public.reviews where id = '20000000-0000-4000-8000-000000000004'), 0, 'owner deletion is applied');
 select lives_ok($$delete from public.reviews where id = '20000000-0000-4000-8000-000000000002'$$, 'deleting another user review affects no rows and does not expose it');
 select is((select text from public.reviews where id = '20000000-0000-4000-8000-000000000002'), 'A published review from learner two.', 'other owner review remains unchanged');
@@ -66,6 +70,9 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 select is((select count(*)::integer from public.reviews), 3, 'first administrator sees all reviews including hidden');
+select throws_ok($$insert into public.reviews (name, rating, text) values (repeat('N', 80) || ' ', 5, 'A review with an overlong raw name.')$$, '23514', 'new row for relation "reviews" violates check constraint "reviews_name_raw_length_check"', 'database rejects raw names over the input limit');
+select throws_ok($$insert into public.reviews (name, rating, text) values ('Learner Name', 5, repeat('x', 2000) || ' ')$$, '23514', 'new row for relation "reviews" violates check constraint "reviews_text_raw_length_check"', 'database rejects raw review text over the input limit');
+select throws_ok($$insert into public.reviews (name, rating, text) values ('Learner Name', 6, 'A review with an invalid rating.')$$, '23514', 'new row for relation "reviews" violates check constraint "reviews_rating_check"', 'database rejects ratings outside one to five');
 select lives_ok($$update public.reviews set text = 'Administrator edited another account review.' where id = '20000000-0000-4000-8000-000000000002'$$, 'administrator can edit any review');
 select is((select text from public.reviews where id = '20000000-0000-4000-8000-000000000002'), 'Administrator edited another account review.', 'administrator review edit is persisted');
 select lives_ok($$update public.reviews set status = 'hidden' where id = '20000000-0000-4000-8000-000000000002'$$, 'first administrator can hide any review');

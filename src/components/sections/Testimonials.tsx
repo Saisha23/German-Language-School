@@ -9,7 +9,7 @@ import { AuthPanel } from '../reviews/AuthPanel'
 import { ReviewModal } from '../reviews/ReviewModal'
 
 export function Testimonials() {
-  const { user, role, configured, loading: authLoading } = useAuth()
+  const { user, role, configured, loading: authLoading, error: authError, ensureVisitorSession } = useAuth()
   const { reviews, loading, busy, error, notice, refresh, submit, update, remove, moderate } = useReviews(user?.id)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ReviewRow | null>(null)
@@ -17,6 +17,7 @@ export function Testimonials() {
   const average = useMemo(() => visible.length ? visible.reduce((sum, review) => sum + review.rating, 0) / visible.length : 0, [visible])
 
   const saveNewReview = async (draft: { name: string; rating: number; text: string }) => {
+    if (!user && !await ensureVisitorSession()) return false
     const saved = await submit(draft)
     if (saved) setFormOpen(false)
     return saved
@@ -26,6 +27,10 @@ export function Testimonials() {
     const saved = await update(editing.id, draft)
     if (saved) setEditing(null)
     return saved
+  }
+  const startReview = () => {
+    setFormOpen(true)
+    if (!user && !authLoading) void ensureVisitorSession()
   }
   const formatDate = (date: string) => new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -40,7 +45,7 @@ export function Testimonials() {
         return <div key={rating}><span>{rating}</span><Star size={12} fill="currentColor" /><i><b style={{ width: `${percent}%` }} /></i><small>{count}</small></div>
       })}</div>
       <div className="review-actions">
-        <button className="button dark" onClick={() => setFormOpen(true)} disabled={!configured || !user || authLoading} title={!user ? 'Sign in to submit a review' : undefined}><Plus size={16} /> Write a review</button>
+        <button className="button dark" onClick={startReview} disabled={!configured} title={!user ? 'Continue as a visitor' : undefined}><Plus size={16} /> Write a review</button>
         {user && <button className="owner-button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={13} /> Refresh reviews</button>}
       </div>
     </div>
@@ -67,10 +72,10 @@ export function Testimonials() {
             </div>}
           </m.article>
         })}
-        {reviews.length === 0 && <div className="empty-reviews"><Quote /><h3>No published reviews yet</h3><p>{user ? 'Share your learning experience with the community.' : 'Sign in to be the first to add a review.'}</p></div>}
+        {reviews.length === 0 && <div className="empty-reviews"><Quote /><h3>No published reviews yet</h3><p>Be the first to share your learning experience.</p></div>}
       </div>}
   </div>
-  {formOpen && <ReviewModal title="Write a review" onClose={() => setFormOpen(false)} onSave={saveNewReview} />}
+  {formOpen && <ReviewModal title="Write a review" onClose={() => setFormOpen(false)} onSave={saveNewReview} sessionLoading={!user && authLoading} sessionError={!user ? authError : ''} onRetrySession={ensureVisitorSession} />}
   {editing && <ReviewModal title="Edit review" review={editing} onClose={() => setEditing(null)} onSave={saveEdit} />}
   </section>
 }
