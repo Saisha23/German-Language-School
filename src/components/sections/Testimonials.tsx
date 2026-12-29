@@ -55,20 +55,17 @@ export function Testimonials() {
       ? <div className="review-state" role="status">Loading reviews…</div>
       : <div className="review-list">
         {reviews.map((review) => {
-          const isAdmin = role === 'admin'
-          const isOwner = user?.id === review.user_id
-          const canEdit = isAdmin || isOwner
-          const canDelete = isAdmin || isOwner
+          const isAdmin = Boolean(user && !user.is_anonymous && role === 'admin')
           return <m.article className="review-card" key={review.id} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
             <div className="reviewer"><span aria-hidden="true">{review.name.split(' ').map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span><div><b>{review.name}</b><time dateTime={review.created_at}>{formatDate(review.created_at)}</time></div>{review.status === 'hidden' && <span className="review-status">Hidden</span>}</div>
             <div className="stars small" aria-label={`${review.rating} out of 5 stars`}>{[1, 2, 3, 4, 5].map((rating) => <Star key={rating} size={14} fill={rating <= review.rating ? 'currentColor' : 'none'} />)}</div>
             <p>{review.text}</p>
-            {(canEdit || canDelete || isAdmin) && <div className="review-controls">
-              {canEdit && <button onClick={() => setEditing(review)} disabled={busy}><Edit3 size={14} /> Edit</button>}
-              {isAdmin && <button onClick={() => void moderate(review.id, review.status === 'published' ? 'hidden' : 'published')} disabled={busy}>{review.status === 'published' ? 'Hide' : 'Restore'}</button>}
-              {canDelete && <button onClick={() => {
+            {isAdmin && <div className="review-controls">
+              <button onClick={() => setEditing(review)} disabled={busy}><Edit3 size={14} /> Edit</button>
+              <button onClick={() => void moderate(review.id, review.status === 'published' ? 'hidden' : 'published')} disabled={busy}>{review.status === 'published' ? 'Hide' : 'Restore'}</button>
+              <button onClick={() => {
                 if (window.confirm(`Delete this review by ${review.name}? This cannot be undone.`)) void remove(review.id)
-              }} disabled={busy}><Trash2 size={14} /> Delete</button>}
+              }} disabled={busy}><Trash2 size={14} /> Delete</button>
             </div>}
           </m.article>
         })}

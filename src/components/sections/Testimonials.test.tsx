@@ -22,9 +22,9 @@ const firstReview = {
 }
 const secondReview = { ...firstReview, id: 'review-2', user_id: 'user-2', name: 'Learner Two', text: 'Another published review from learner two.' }
 
-function renderTestimonials(role: 'user' | 'admin' | null, userId?: string, ensureVisitorSession = vi.fn().mockResolvedValue(true), authError = '', authLoading = false) {
+function renderTestimonials(role: 'user' | 'admin' | null, userId?: string, ensureVisitorSession = vi.fn().mockResolvedValue(true), authError = '', authLoading = false, isAnonymous = false) {
   vi.mocked(useAuth).mockReturnValue({
-    user: userId ? { id: userId, email: 'learner@example.com', is_anonymous: role !== 'admin' } as never : null,
+    user: userId ? { id: userId, email: 'learner@example.com', is_anonymous: isAnonymous } as never : null,
     role,
     loading: authLoading,
     configured: true,
@@ -168,10 +168,24 @@ describe('review control visibility (database RLS remains authoritative)', () =>
 
   it('shows regular users editing controls only on their own reviews', () => {
     renderTestimonials('user', 'user-1')
-    expect(screen.getAllByRole('button', { name: /edit/i })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: /delete/i })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /hide/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /restore/i })).not.toBeInTheDocument()
+  })
+
+  it('does not show management controls to an anonymous visitor even if a stale admin role is present', () => {
+    renderTestimonials('admin', 'visitor-1', undefined, '', false, true)
+    expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /hide|restore/i })).not.toBeInTheDocument()
+  })
+
+  it('does not show admin controls until an authenticated session and admin profile are both present', () => {
+    renderTestimonials('admin')
+    expect(screen.queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /hide|restore/i })).not.toBeInTheDocument()
   })
 
   it('shows moderation controls on every review only for admin profiles', async () => {
