@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Testimonials } from './Testimonials'
 import { useAuth } from '../../contexts/useAuth'
 import { useReviews } from '../../hooks/useReviews'
-import { AuthCallbackPage } from '../reviews/AuthCallbackPage'
 import { AuthPanel } from '../reviews/AuthPanel'
 
 vi.mock('../../contexts/useAuth', () => ({ useAuth: vi.fn() }))
@@ -115,55 +114,7 @@ describe('review control visibility (database RLS remains authoritative)', () =>
       fireEvent.submit(container.querySelector('form')!)
 
       await waitFor(() => expect(signUp).toHaveBeenCalledWith('New Learner', 'learner@example.com', 'long-enough-password'))
-    })
-  })
-
-  describe('email verification callback', () => {
-    it('confirms the verified account and lets the user continue to sign in', async () => {
-      const signOut = vi.fn().mockResolvedValue(true)
-      const continueToSignIn = vi.fn()
-      vi.mocked(useAuth).mockReturnValue({
-        user: { id: 'learner-1', email: 'learner@example.com', email_confirmed_at: '2026-12-29T00:00:00.000Z' } as never,
-        role: 'user',
-        loading: false,
-        configured: true,
-        error: '',
-        notice: '',
-        signIn: vi.fn(),
-        signUp: vi.fn(),
-        requestPasswordReset: vi.fn(),
-        updatePassword: vi.fn(),
-        recoveryReady: false,
-        recoveryError: '',
-        signOut,
-      })
-      render(<AuthCallbackPage onContinueToSignIn={continueToSignIn} />)
-
-      expect(screen.getByRole('heading', { name: 'Email verified' })).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'Continue to sign in' }))
-      expect(signOut).toHaveBeenCalledOnce()
-      expect(continueToSignIn).toHaveBeenCalledOnce()
-    })
-
-    it('reports an unavailable verification session instead of treating it as success', () => {
-      vi.mocked(useAuth).mockReturnValue({
-        user: null,
-        role: null,
-        loading: false,
-        configured: true,
-        error: '',
-        notice: '',
-        signIn: vi.fn(),
-        signUp: vi.fn(),
-        requestPasswordReset: vi.fn(),
-        updatePassword: vi.fn(),
-        recoveryReady: false,
-        recoveryError: '',
-        signOut: vi.fn(),
-      })
-      render(<AuthCallbackPage onContinueToSignIn={vi.fn()} />)
-      expect(screen.getByRole('alert')).toHaveTextContent('invalid or expired')
-      expect(screen.queryByRole('heading', { name: 'Email verified' })).not.toBeInTheDocument()
+      expect(window.location.hash).toBe('#reviews')
     })
   })
 

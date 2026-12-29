@@ -21,7 +21,7 @@ export interface AuthContextValue {
 export interface AuthSnapshot {
   session: Session | null
   profileUserId: string | null
-  profileEmailConfirmation: string | null
+  profileEmail: string | null
   role: UserRole | null
   profileError: string
 }

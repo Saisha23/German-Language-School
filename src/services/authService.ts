@@ -5,30 +5,23 @@ export type AuthOperationResult =
   | { ok: true; signOutError?: string }
   | { ok: false; error: string }
 
-export type RegistrationResult =
-  | { ok: true; sessionCreated: boolean }
-  | { ok: false; error: string }
-
 export async function registerWithEmail(
   client: SupabaseClient<Database>,
   name: string,
   email: string,
   password: string,
-  origin: string,
-): Promise<RegistrationResult> {
+): Promise<AuthOperationResult> {
   try {
-    const emailRedirectTo = new URL('/auth/callback', origin).toString()
     const { data, error } = await client.auth.signUp({
       email: email.trim(),
       password,
-      options: {
-        emailRedirectTo,
-        data: { full_name: name.trim() },
-      },
+      options: { data: { full_name: name.trim() } },
     })
-    return error
-      ? { ok: false, error: error.message }
-      : { ok: true, sessionCreated: Boolean(data.session) }
+    if (error) return { ok: false, error: error.message }
+    if (!data.session) {
+      return { ok: false, error: 'Your account was created, but automatic sign-in did not complete. Please sign in.' }
+    }
+    return { ok: true }
   } catch {
     return { ok: false, error: 'Unable to create your account. Check your connection and try again.' }
   }

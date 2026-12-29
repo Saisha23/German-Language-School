@@ -10,15 +10,11 @@ import { YouTubeSection } from './components/sections/YouTubeSection'
 import { Footer } from './components/layout/Footer'
 import { Navbar } from './components/layout/Navbar'
 import { WhatsAppButton } from './components/layout/WhatsAppButton'
-import { AuthCallbackPage } from './components/reviews/AuthCallbackPage'
 import { ResetPasswordPage } from './components/reviews/ResetPasswordPage'
 import { AuthProvider } from './contexts/AuthContext'
 import './App.css'
 
 export default function App() {
-  if (window.location.pathname.replace(/\/+$/, '') === '/auth/callback') {
-    return <AuthProvider><AuthCallbackPage /></AuthProvider>
-  }
   if (window.location.pathname.replace(/\/+$/, '') === '/reset-password') {
     return <AuthProvider><ResetPasswordPage /></AuthProvider>
   }

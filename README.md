@@ -14,7 +14,7 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` from the Su
 
 ## Supabase setup
 
-1. Create a Supabase project and enable email/password authentication with email verification (**Confirm email**). `supabase/config.toml` configures the matching local Auth settings.
+1. Create a Supabase project and enable email/password authentication with email confirmation disabled (**Confirm email** off). `supabase/config.toml` configures the matching local Auth setting.
 2. Link the Supabase CLI to the project and apply the migration:
 
    ```sh
@@ -28,16 +28,16 @@ Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local` from the Su
    - Site URL: `https://YOUR_VERCEL_DOMAIN` (replace this placeholder with the actual production Vercel domain).
    - Redirect URLs: `http://localhost:5173/**`, `http://127.0.0.1:5173/**`, and `https://YOUR_VERCEL_DOMAIN/**`.
 
-   Add both callback routes through this wildcard. Do not set the Site URL to localhost for the hosted project.
-4. All accounts, including `saishahanda23@gmail.com`, are provisioned with the `user` role. Signup name is descriptive metadata only. `saishahanda@gmail.com` and `rashmiprk@gmail.com` are ordinary users; user-editable metadata cannot grant a role.
-5. Keep public signup settings and email verification enabled. The `profiles` role is not user-editable by clients. Never assign roles through frontend metadata or expose a service-role credential.
+   The password reset flow redirects to `/reset-password`. Do not set the Site URL to localhost for the hosted project.
+4. Signup requires only a name, email, and password. With email confirmation disabled, successful signup returns an authenticated session immediately. The name is stored as Auth user metadata (`full_name`); the signup trigger creates the public profile with the user's email and default `user` role. The current public profile schema has no name column.
+5. Keep public signup enabled and email confirmation disabled. All accounts, including `saishahanda23@gmail.com`, default to `user`; `saishahanda@gmail.com` and `rashmiprk@gmail.com` are ordinary users. The `profiles` role is not user-editable by clients. Never assign roles through frontend metadata or expose a service-role credential.
 
 #### Trusted manual admin provisioning
 
-Only after `saishahanda23@gmail.com` has registered and verified the address, a trusted project owner can promote that exact account through Supabase Dashboard → SQL Editor. First inspect the matching profile and confirm `email_confirmed_at` is populated:
+Only after `saishahanda23@gmail.com` has registered, and its identity has been confirmed through a trusted process, can a project owner promote that exact account through Supabase Dashboard → SQL Editor. Email confirmation is disabled, so `email_confirmed_at` is not proof of mailbox ownership. First inspect the matching profile:
 
 ```sql
-select u.id, u.email, u.email_confirmed_at, p.role
+select u.id, u.email, p.role
 from auth.users u
 join public.profiles p on p.user_id = u.id
 where lower(u.email) in (
@@ -47,18 +47,17 @@ where lower(u.email) in (
 ) or p.role = 'admin';
 ```
 
-The expected result is that only the verified `saishahanda23@gmail.com` profile is or becomes `admin`; the two former addresses and any other account must remain `user`. Review any unexpected admin rows individually before changing them. After confirming the designated account's verified row, run the narrowly scoped promotion as the trusted database owner (never from the browser):
+The expected result is that only the verified `saishahanda23@gmail.com` profile is or becomes `admin`; the two former addresses and any other account must remain `user`. Review any unexpected admin rows individually before changing them. After confirming the designated account's identity out of band, run the narrowly scoped promotion as the trusted database owner (never from the browser):
 
 ```sql
 update public.profiles p
 set role = 'admin', updated_at = now()
 from auth.users u
 where p.user_id = u.id
-  and lower(u.email) = 'saishahanda23@gmail.com'
-  and u.email_confirmed_at is not null;
+  and lower(u.email) = 'saishahanda23@gmail.com';
 ```
 
-The update affects zero rows until the exact account exists and is verified. Check the returned/updated row afterward. If an earlier deployment already applied the former email allowlist, inspect the two former addresses above and have the trusted database owner set any lingering `admin` roles to `user` after review. Editing this new-user migration does not retroactively change an already-applied production migration. No live database change is performed by this repository task.
+The update affects zero rows until the exact account exists. Check the returned/updated row afterward. If an earlier deployment already applied the former email allowlist, inspect the two former addresses above and have the trusted database owner set any lingering `admin` roles to `user` after review. Editing this new-user migration does not retroactively change an already-applied production migration. No live database change is performed by this repository task.
 
 If that inspection finds a former allowlisted address still marked `admin`, a trusted project owner can demote only those exact accounts after reviewing the result:
 
@@ -71,13 +70,11 @@ where p.user_id = u.id
   and p.role = 'admin';
 ```
 
-The migration creates `profiles` and `reviews`, installs signup/verification role provisioning, field constraints, updated timestamps, grants, and RLS. Public reads are limited to `published` rows. Signed-in owners may edit/delete their own reviews. Admins may manage all reviews and change publication status. New reviews publish immediately. A database trigger and RLS policies prevent direct API calls from transferring ownership or changing moderation status as a regular user; UI visibility is not the security boundary.
+The migration creates `profiles` and `reviews`, installs signup role provisioning, field constraints, updated timestamps, grants, and RLS. Public reads are limited to `published` rows. Signed-in owners may edit/delete their own reviews. Admins may manage all reviews and change publication status. New reviews publish immediately. A database trigger and RLS policies prevent direct API calls from transferring ownership or changing moderation status as a regular user; UI visibility is not the security boundary.
 
 ### Password recovery
 
-Signup sends its email verification redirect to `/auth/callback` using the active page origin, so the same build targets localhost in development and the current Vercel host in production. Supabase JS has `detectSessionInUrl` enabled; it processes the verification session/code before the callback page displays success. Recovery uses the same environment-aware redirect pattern to `/reset-password`. That route validates the recovery session, saves through `auth.updateUser({ password })`, signs out locally, and returns to sign in. Password resets do not write to profile or role tables.
-
-The Supabase email templates are dashboard configuration, not frontend code. In Authentication → Email Templates, retain `{{ .ConfirmationURL }}` for the confirmation link; it carries Supabase's verification token and the `redirect_to` supplied by signup. If a custom template constructs the verification URL itself, make sure its final redirect uses `{{ .RedirectTo }}` rather than forcing `{{ .SiteURL }}`. Apply the same rule to the recovery template. Never link directly to `{{ .RedirectTo }}` as a substitute for the verification URL, because that would skip token verification.
+Password recovery uses the active page origin to redirect reset emails to `/reset-password`. That route validates the recovery session, saves through `auth.updateUser({ password })`, signs out locally, and returns to sign in. Password resets do not write to profile or role tables. Configure the reset redirect in Supabase Authentication → URL Configuration; no signup confirmation callback or confirmation email template is used.
 
 The project has no committed Vercel project binding. [vercel.json](./vercel.json) specifies `npm run build`, `dist`, `npm install`, and SPA rewrites for the auth callback and reset routes. Vercel Preview and Production environments need these variables in the dashboard (not in Git):
 

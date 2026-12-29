@@ -1,6 +1,6 @@
 begin;
 
-select plan(42);
+select plan(41);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -10,18 +10,13 @@ insert into auth.users (
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'regular.two@example.com', '', now(), '{}', '{}', now(), now()),
   ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'saishahanda@gmail.com', '', now(), '{}', '{}', now(), now()),
   ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rashmiprk@gmail.com', '', now(), '{}', '{}', now(), now()),
-  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'saishahanda23@gmail.com', '', null, '{}', '{}', now(), now());
+  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'saishahanda23@gmail.com', '', now(), '{}', '{}', now(), now());
 
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000001'), 'user', 'untrusted user metadata cannot grant admin');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000002'), 'user', 'regular account gets user role');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000003'), 'user', 'former allowlisted Saisha account gets user role');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000004'), 'user', 'former allowlisted Rashmi account gets user role');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000005'), 'user', 'designated admin receives user role by default');
-
-update auth.users
-set email_confirmed_at = now()
-where id = '10000000-0000-4000-8000-000000000005';
-select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000005'), 'user', 'email verification does not auto-promote the designated account');
 
 update public.profiles
 set role = 'admin'

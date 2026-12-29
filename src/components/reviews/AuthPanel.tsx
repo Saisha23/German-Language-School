@@ -31,7 +31,10 @@ export function AuthPanel() {
         : mode === 'sign-in' ? await signIn(email, password) : await signUp(name, email, password)
       if (success) {
         setPassword('')
-        if (mode === 'sign-up') setName('')
+        if (mode === 'sign-up') {
+          setName('')
+          window.location.hash = 'reviews'
+        }
       }
     } finally {
       setBusy(false)

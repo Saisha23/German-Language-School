@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<AuthSnapshot>({
     session: null,
     profileUserId: null,
-    profileEmailConfirmation: null,
+    profileEmail: null,
     role: null,
     profileError: '',
   })
@@ -89,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const user = snapshot.session?.user ?? null
   const userId = user?.id
-  const emailConfirmation = user?.email_confirmed_at ?? null
+  const email = user?.email ?? null
   useEffect(() => {
     if (!supabaseClient || !userId) return
     let active = true
@@ -97,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return
       const profileState = {
         profileUserId: userId,
-        profileEmailConfirmation: emailConfirmation,
+        profileEmail: email,
         role: profileError ? null : data?.role ?? null,
         profileError: profileError
           ? 'Your account permissions could not be loaded. Try reloading or contact the school.'
@@ -111,17 +111,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) setSnapshot((current) => ({
         ...current,
         profileUserId: userId,
-        profileEmailConfirmation: emailConfirmation,
+        profileEmail: email,
         role: null,
         profileError: 'Your account permissions could not be loaded. Check your connection and retry.',
       }))
     })
     return () => { active = false }
-  }, [userId, emailConfirmation])
+  }, [userId, email])
 
   const profileMatchesSession = Boolean(userId)
     && snapshot.profileUserId === userId
-    && snapshot.profileEmailConfirmation === emailConfirmation
+    && snapshot.profileEmail === email
   const role = profileMatchesSession ? snapshot.role : null
   const profileLoading = Boolean(userId) && !profileMatchesSession
 
@@ -147,13 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!supabaseClient) return false
       setError('')
       setNotice('')
-      const result = await registerWithEmail(supabaseClient, name, email, password, window.location.origin)
+      const result = await registerWithEmail(supabaseClient, name, email, password)
       if (!result.ok) {
         setError(result.error)
         return false
       }
-      if (!result.sessionCreated) setNotice('Check your email to verify your account before signing in.')
-      else setNotice('Your account is ready. You can now submit a review.')
+      setNotice('Your account is ready. You can now submit a review.')
       return true
     },
     requestPasswordReset: async (email: string) => {
