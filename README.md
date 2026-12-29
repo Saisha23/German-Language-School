@@ -76,14 +76,12 @@ The policy behavior is:
 | `reviews_read_own` | No rows | Read own reviews, including own hidden rows | Read own rows |
 | `reviews_read_admin` | Not applicable | Not applicable | Read all reviews, including hidden |
 | `reviews_insert_own_published` | Denied | Insert only with `user_id = auth.uid()` and `status = 'published'` | Insert own published review |
-| `reviews_update_own_published` | Denied | Update own review only | Update own review |
-| `reviews_update_admin` | Denied | Not applicable | Update any review and moderation status |
-| `reviews_delete_own` | Denied | Delete own review only | Delete own review |
-| `reviews_delete_admin` | Denied | Not applicable | Delete any review |
+| `reviews_update_admin` | Denied | Denied | Update any review and moderation status |
+| `reviews_delete_admin` | Denied | Denied | Delete any review |
 
-The authenticated user ID is the row owner. Column-level grants and a database trigger prevent an owner from changing `user_id` or review status, even through direct API calls. The trusted database-backed admin role can edit, hide, restore, and delete any review; frontend role checks only control what buttons are shown.
+The authenticated user ID is the row owner. Visitors can submit reviews but cannot edit or delete them after publication. The forward-only migration `20261229000200_admin_only_review_management.sql` drops all existing UPDATE and DELETE policies on `reviews`, then creates only admin-gated policies; it also resets the relevant table/column grants. Thus a pre-existing permissive owner policy cannot combine with the admin policy to authorize ordinary users. The trusted database-backed `profiles.role` check via `public.is_admin()` allows the authenticated administrator to edit, hide, restore, and delete any review. The administrator email is not used as authorization input. Frontend controls additionally require a non-anonymous authenticated session and a role loaded from that user's database profile.
 
-The new forward-only migration `20261229000100_anonymous_review_hardening.sql` adds raw input-length checks and a private rate-limit table/trigger. Non-admin users can create at most one review per user ID per minute, including after deleting their previous review. Rate-limit records are private and cascade when the Auth user is removed. Supabase also applies its anonymous sign-in IP rate limit (local default: 30 per hour). Review text is rendered as React text, not HTML, so markup is escaped by React.
+The forward-only migrations `20261229000100_anonymous_review_hardening.sql` and `20261229000200_admin_only_review_management.sql` add raw input-length checks, a private rate-limit table/trigger, and admin-only review UPDATE/DELETE policies. The second migration removes every existing UPDATE/DELETE/ALL policy from `reviews` before creating the admin policies; it does not change review rows. Non-admin users can create at most one review per user ID per minute, including after deleting their previous review. Rate-limit records are private and cascade when the Auth user is removed. Supabase also applies its anonymous sign-in IP rate limit (local default: 30 per hour). Review text is rendered as React text, not HTML, so markup is escaped by React.
 
 ### Password recovery
 
