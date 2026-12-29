@@ -84,18 +84,11 @@ set search_path = ''
 as $$
 declare
   normalized_email text := lower(coalesce(new.email, ''));
-  assigned_role text := 'user';
 begin
-  if new.email_confirmed_at is not null
-    and normalized_email in ('saishahanda@gmail.com', 'rashmiprk@gmail.com') then
-    assigned_role := 'admin';
-  end if;
-
-  insert into public.profiles (user_id, email, role)
-  values (new.id, normalized_email, assigned_role)
+  insert into public.profiles (user_id, email)
+  values (new.id, normalized_email)
   on conflict (user_id) do update
     set email = excluded.email,
-        role = excluded.role,
         updated_at = now();
   return new;
 end;
@@ -108,20 +101,14 @@ create trigger on_auth_user_profile_provisioned
   after insert or update of email, email_confirmed_at on auth.users
   for each row execute function public.provision_profile_for_auth_user();
 
-insert into public.profiles (user_id, email, role)
+insert into public.profiles (user_id, email)
 select
   id,
-  lower(email),
-  case
-    when email_confirmed_at is not null
-      and lower(email) in ('saishahanda@gmail.com', 'rashmiprk@gmail.com') then 'admin'
-    else 'user'
-  end
+  lower(email)
 from auth.users
 where email is not null
 on conflict (user_id) do update
   set email = excluded.email,
-      role = excluded.role,
       updated_at = now();
 
 drop trigger if exists profiles_set_updated_at on public.profiles;

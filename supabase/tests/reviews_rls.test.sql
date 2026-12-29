@@ -1,20 +1,32 @@
 begin;
 
-select plan(39);
+select plan(42);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
-  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'regular.one@example.com', '', now(), '{"role":"admin"}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'regular.one@example.com', '', now(), '{}', '{"role":"admin"}', now(), now()),
   ('10000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'regular.two@example.com', '', now(), '{}', '{}', now(), now()),
   ('10000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'saishahanda@gmail.com', '', now(), '{}', '{}', now(), now()),
-  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rashmiprk@gmail.com', '', now(), '{}', '{}', now(), now());
+  ('10000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'rashmiprk@gmail.com', '', now(), '{}', '{}', now(), now()),
+  ('10000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'saishahanda23@gmail.com', '', null, '{}', '{}', now(), now());
 
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000001'), 'user', 'untrusted user metadata cannot grant admin');
 select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000002'), 'user', 'regular account gets user role');
-select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000003'), 'admin', 'first allowlisted verified account gets admin role');
-select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000004'), 'admin', 'second allowlisted verified account gets admin role');
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000003'), 'user', 'former allowlisted Saisha account gets user role');
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000004'), 'user', 'former allowlisted Rashmi account gets user role');
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000005'), 'user', 'designated admin receives user role by default');
+
+update auth.users
+set email_confirmed_at = now()
+where id = '10000000-0000-4000-8000-000000000005';
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000005'), 'user', 'email verification does not auto-promote the designated account');
+
+update public.profiles
+set role = 'admin'
+where user_id = '10000000-0000-4000-8000-000000000005';
+select is((select role from public.profiles where user_id = '10000000-0000-4000-8000-000000000005'), 'admin', 'trusted provisioning can promote the designated account');
 
 insert into public.reviews (id, user_id, name, rating, text, status) values
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Learner One', 5, 'A published review from learner one.', 'published'),
@@ -57,7 +69,7 @@ select throws_ok($$update public.profiles set role = 'admin' where user_id = '10
 
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 select is((select count(*)::integer from public.reviews), 3, 'first administrator sees all reviews including hidden');
 select lives_ok($$update public.reviews set text = 'Administrator edited another account review.' where id = '20000000-0000-4000-8000-000000000002'$$, 'administrator can edit any review');
 select is((select text from public.reviews where id = '20000000-0000-4000-8000-000000000002'), 'Administrator edited another account review.', 'administrator review edit is persisted');
@@ -70,13 +82,13 @@ select is((select count(*)::integer from public.reviews), 1, 'hidden reviews dis
 
 reset role;
 set local role authenticated;
-select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
-select is((select count(*)::integer from public.reviews), 3, 'second administrator also sees all reviews');
-select lives_ok($$update public.reviews set status = 'published' where id = '20000000-0000-4000-8000-000000000002'$$, 'second administrator can restore hidden review');
-select is((select status from public.reviews where id = '20000000-0000-4000-8000-000000000002'), 'published', 'second administrator restoration is persisted');
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+select is((select count(*)::integer from public.reviews), 3, 'designated administrator sees all reviews');
+select lives_ok($$update public.reviews set status = 'published' where id = '20000000-0000-4000-8000-000000000002'$$, 'designated administrator can restore hidden review');
+select is((select status from public.reviews where id = '20000000-0000-4000-8000-000000000002'), 'published', 'administrator restoration is persisted');
 select lives_ok($$delete from public.reviews where id = '20000000-0000-4000-8000-000000000001'$$, 'administrator can delete any review');
 select is((select count(*)::integer from public.reviews where id = '20000000-0000-4000-8000-000000000001'), 0, 'admin deletion is applied');
-select throws_ok($$update public.profiles set role = 'user' where user_id = '10000000-0000-4000-8000-000000000004'$$, '42501', 'permission denied for table profiles', 'admin role can only be changed by trusted provisioning');
+select throws_ok($$update public.profiles set role = 'user' where user_id = '10000000-0000-4000-8000-000000000005'$$, '42501', 'permission denied for table profiles', 'admin role can only be changed by trusted provisioning');
 
 select * from finish();
 rollback;
