@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Menu, X } from 'lucide-react'
 
 const links = [
-  ['Home', 'home'], ['Courses & Classes', 'courses'], ['Why Learn', 'why'], ['Reviews', 'reviews'],
-  ['YouTube', 'youtube'], ['Contact', 'contact'],
+  ['Home', 'home'], ['Reviews', 'reviews'], ['Courses & Classes', 'courses'], ['Book a Demo', 'demo'],
+  ['Why Learn', 'why'], ['YouTube', 'youtube'], ['Contact', 'contact'],
 ]
 
 export function Navbar() {
@@ -32,7 +32,7 @@ export function Navbar() {
       <nav className={open ? 'nav-links open' : 'nav-links'} aria-label="Main navigation" id="site-navigation">
         {links.map(([label, id]) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{label}</a>)}
       </nav>
-      <a className="nav-cta" href="#contact">Book a free demo <ArrowRight size={16} /></a>
+      <a className="nav-cta" href="#demo">Book a free demo <ArrowRight size={16} /></a>
       <button className="menu-button" onClick={() => setOpen((value) => !value)} aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open} aria-controls="site-navigation">
         {open ? <X /> : <Menu />}
       </button>

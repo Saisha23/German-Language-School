@@ -1,6 +1,6 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
 import { Audience } from './components/sections/Audience'
-import { Contact } from './components/sections/Contact'
+import { BookDemo, Contact } from './components/sections/Contact'
 import { Courses } from './components/sections/Courses'
 import { FAQ } from './components/sections/FAQ'
 import { Hero } from './components/sections/Hero'
@@ -22,7 +22,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar />
-      <main id="main-content"><Hero /><Courses /><Audience /><WhyRashmi /><Testimonials /><YouTubeSection /><Contact /><FAQ /></main>
+      <main id="main-content"><Hero /><Testimonials /><Courses /><BookDemo /><WhyRashmi /><YouTubeSection /><Contact /><Audience /><FAQ /></main>
       <Footer /><WhatsAppButton />
     </MotionConfig>
   </LazyMotion></AuthProvider>

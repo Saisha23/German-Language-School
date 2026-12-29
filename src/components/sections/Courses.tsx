@@ -21,7 +21,7 @@ export function Courses() {
               <div className="course-top"><span>{String(i + 1).padStart(2, '0')}</span><b>{course.level}</b></div>
               <h3>{course.title}</h3><p>{course.text}</p>
               <ul>{course.items.map((item) => <li key={item}><Check size={14} />{item}</li>)}</ul>
-              <a href="#contact">Explore course <span aria-hidden="true">→</span></a>
+              <a href="#demo">Explore course <span aria-hidden="true">→</span></a>
             </m.article>
           ))}
         </div>

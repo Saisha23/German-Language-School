@@ -5,7 +5,7 @@ import { createWhatsAppUrl, validateContact, type ContactDetails, type ContactEr
 
 const initialValues: ContactDetails = { name: '', phone: '', email: '', age: '', level: '', mode: '', message: '' }
 
-export function Contact() {
+export function BookDemo() {
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState<ContactErrors>({})
   const errorRef = useRef<HTMLDivElement>(null)
@@ -23,15 +23,7 @@ export function Contact() {
     }
     window.open(createWhatsAppUrl(values), '_blank', 'noopener,noreferrer')
   }
-  return <section id="contact" className="contact section"><div className="container contact-layout">
-    <div className="contact-info"><span className="eyebrow">Start Learning</span><h2>Ready to Begin Your German Learning Journey?</h2><p>Take the first step towards learning German. Get in touch and book your free demo class.</p>
-      <div className="contact-details">
-        <a href="tel:+919811603711"><Phone /><span><small>Phone</small><b>+91 9811603711</b></span></a>
-        <div><MapPin /><span><small>Location</small><b>Central Noida, India</b></span></div>
-        <div><Monitor /><span><small>Class Modes</small><b>Online & Offline</b></span></div>
-      </div>
-      <a className="button whatsapp" href={WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle /> Chat on WhatsApp</a>
-    </div>
+  return <section id="demo" className="contact demo section"><div className="container demo-layout">
     <form className="contact-form" onSubmit={submit} noValidate>
       <h3>Book a free demo</h3>
       {Object.keys(errors).length > 0 && <div ref={errorRef} className="form-error" role="alert" tabIndex={-1}>Please review the highlighted fields and correct the errors.</div>}
@@ -47,5 +39,18 @@ export function Contact() {
       <button className="button primary" type="submit">Continue to WhatsApp <ArrowRight size={18} /></button>
       <small className="form-note">Your enquiry opens in WhatsApp. It is sent only when you press Send.</small>
     </form>
+  </div></section>
+}
+
+export function Contact() {
+  return <section id="contact" className="contact section"><div className="container contact-details-layout">
+    <div className="contact-info"><span className="eyebrow">Start Learning</span><h2>Ready to Begin Your German Learning Journey?</h2><p>Take the first step towards learning German. Get in touch and book your free demo class.</p>
+      <div className="contact-details">
+        <a href="tel:+919811603711"><Phone /><span><small>Phone</small><b>+91 9811603711</b></span></a>
+        <div><MapPin /><span><small>Location</small><b>Central Noida, India</b></span></div>
+        <div><Monitor /><span><small>Class Modes</small><b>Online & Offline</b></span></div>
+      </div>
+      <a className="button whatsapp" href={WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle /> Chat on WhatsApp</a>
+    </div>
   </div></section>
 }

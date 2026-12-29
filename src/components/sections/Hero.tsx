@@ -20,7 +20,7 @@ export function Hero() {
             Engaging, expert-led classes for students, university aspirants, working professionals and language enthusiasts.
           </m.p>
           <m.div className="hero-actions" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.48 }}>
-            <a className="button primary" href="#contact">Book Your Free Demo <ArrowRight size={18} /></a>
+            <a className="button primary" href="#demo">Book Your Free Demo <ArrowRight size={18} /></a>
             <a className="button secondary" href="#courses">Explore Courses</a>
           </m.div>
           <m.div className="hero-proof" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.62 }}>
