@@ -8,7 +8,7 @@ describe('mobile navigation controls', () => {
     render(<Navbar />)
     const navigation = within(screen.getByRole('navigation', { name: 'Main navigation' }))
     expect(navigation.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '#home', '#reviews', '#courses', '#demo', '#why', '#youtube', '#contact',
+      '#home', '#reviews', '#courses', '#why', '#youtube', '#contact',
     ])
     expect(screen.getByRole('link', { name: /book a free demo/i })).toHaveAttribute('href', '#demo')
   })

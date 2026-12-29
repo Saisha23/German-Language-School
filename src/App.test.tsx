@@ -22,13 +22,13 @@ vi.mock('./components/sections/Audience', () => ({ Audience: () => <section id="
 vi.mock('./components/sections/FAQ', () => ({ FAQ: () => <section id="faq" /> }))
 
 describe('homepage section order', () => {
-  it('renders the requested sections in sequence and preserves the other homepage sections', () => {
+  it('renders the requested section order and preserves other homepage sections', () => {
     window.history.replaceState({}, '', '/')
     render(<App />)
 
     const sections = Array.from(screen.getByRole('main').children)
     expect(sections.map((section) => section.id)).toEqual([
-      'home', 'reviews', 'courses', 'demo', 'why', 'youtube', 'contact', 'audience', 'faq',
+      'home', 'courses', 'why', 'audience', 'reviews', 'youtube', 'demo', 'contact', 'faq',
     ])
   })
 })

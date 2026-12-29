@@ -1,5 +1,6 @@
 import { m, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { ArrowRight, Award, Languages, Monitor } from 'lucide-react'
+import { ArrowRight, Award, Languages, Monitor, Star } from 'lucide-react'
+import { OPEN_REVIEW_FORM_EVENT } from '../../utils/reviewEvents'
 
 export function Hero() {
   const reducedMotion = useReducedMotion()
@@ -22,6 +23,9 @@ export function Hero() {
           <m.div className="hero-actions" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.48 }}>
             <a className="button primary" href="#demo">Book Your Free Demo <ArrowRight size={18} /></a>
             <a className="button secondary" href="#courses">Explore Courses</a>
+            <a className="button secondary hero-review-cta" href="#reviews" onClick={() => window.dispatchEvent(new Event(OPEN_REVIEW_FORM_EVENT))}>
+              <Star size={16} fill="currentColor" /> Write a Review
+            </a>
           </m.div>
           <m.div className="hero-proof" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.62 }}>
             <div><Award /><span><b>B2 Certified</b><small>Goethe-Institut, London</small></span></div>

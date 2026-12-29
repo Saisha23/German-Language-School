@@ -22,7 +22,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar />
-      <main id="main-content"><Hero /><Testimonials /><Courses /><BookDemo /><WhyRashmi /><YouTubeSection /><Contact /><Audience /><FAQ /></main>
+      <main id="main-content"><Hero /><Courses /><WhyRashmi /><Audience /><Testimonials /><YouTubeSection /><BookDemo /><Contact /><FAQ /></main>
       <Footer /><WhatsAppButton />
     </MotionConfig>
   </LazyMotion></AuthProvider>

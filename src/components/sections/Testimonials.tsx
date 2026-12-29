@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { m } from 'framer-motion'
 import { Edit3, Plus, Quote, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { useAuth } from '../../contexts/useAuth'
@@ -7,6 +7,7 @@ import type { ReviewRow } from '../../types/database'
 import { SectionTitle } from '../SectionTitle'
 import { AuthPanel } from '../reviews/AuthPanel'
 import { ReviewModal } from '../reviews/ReviewModal'
+import { OPEN_REVIEW_FORM_EVENT } from '../../utils/reviewEvents'
 
 export function Testimonials() {
   const { user, role, configured, loading: authLoading, error: authError, ensureVisitorSession } = useAuth()
@@ -28,10 +29,31 @@ export function Testimonials() {
     if (saved) setEditing(null)
     return saved
   }
-  const startReview = () => {
+  const startReview = useCallback(() => {
     setFormOpen(true)
     if (!user && !authLoading) void ensureVisitorSession()
-  }
+  }, [user, authLoading, ensureVisitorSession])
+  useEffect(() => {
+    let fallbackTimer: number | undefined
+    const finishScrollAndOpen = () => {
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+      fallbackTimer = undefined
+      document.removeEventListener('scrollend', finishScrollAndOpen)
+      startReview()
+    }
+    const openAfterHeroScroll = () => {
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+      document.removeEventListener('scrollend', finishScrollAndOpen)
+      document.addEventListener('scrollend', finishScrollAndOpen, { once: true })
+      fallbackTimer = window.setTimeout(finishScrollAndOpen, 1000)
+    }
+    window.addEventListener(OPEN_REVIEW_FORM_EVENT, openAfterHeroScroll)
+    return () => {
+      window.removeEventListener(OPEN_REVIEW_FORM_EVENT, openAfterHeroScroll)
+      document.removeEventListener('scrollend', finishScrollAndOpen)
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+    }
+  }, [startReview])
   const formatDate = (date: string) => new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
   return <section id="reviews" className="reviews section"><div className="container">

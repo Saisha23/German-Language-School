@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Menu, X } from 'lucide-react'
 
 const links = [
-  ['Home', 'home'], ['Reviews', 'reviews'], ['Courses & Classes', 'courses'], ['Book a Demo', 'demo'],
+  ['Home', 'home'], ['Reviews', 'reviews'], ['Courses & Classes', 'courses'],
   ['Why Learn', 'why'], ['YouTube', 'youtube'], ['Contact', 'contact'],
 ]
 

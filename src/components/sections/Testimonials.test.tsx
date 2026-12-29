@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { domAnimation, LazyMotion } from 'framer-motion'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { Testimonials } from './Testimonials'
 import { useAuth } from '../../contexts/useAuth'
 import { useReviews } from '../../hooks/useReviews'
 import { AuthPanel } from '../reviews/AuthPanel'
+import { OPEN_REVIEW_FORM_EVENT } from '../../utils/reviewEvents'
 
 vi.mock('../../contexts/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../../hooks/useReviews', () => ({ useReviews: vi.fn() }))
@@ -88,6 +89,19 @@ describe('review control visibility (database RLS remains authoritative)', () =>
     expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Anonymous sign-ins are disabled'))).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Retry secure connection' }))
     expect(ensureVisitorSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens the existing form after the Hero CTA scroll finishes', async () => {
+    const ensureVisitorSession = vi.fn().mockResolvedValue(true)
+    renderTestimonials(null, undefined, ensureVisitorSession)
+
+    act(() => {
+      window.dispatchEvent(new Event(OPEN_REVIEW_FORM_EVENT))
+      document.dispatchEvent(new Event('scrollend'))
+    })
+
+    expect(await screen.findByRole('dialog', { name: 'Write a review' })).toBeInTheDocument()
+    expect(ensureVisitorSession).toHaveBeenCalledOnce()
   })
 
   describe('administrator access', () => {
